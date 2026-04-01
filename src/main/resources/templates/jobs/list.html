@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <title>Job Management</title>
+    <style>
+        body { margin:0; font-family:"Segoe UI",sans-serif; background:#f3f5f7; color:#1d2733; }
+        .shell { max-width:1280px; margin:0 auto; padding:24px; }
+        .header,.actions,.filters { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+        .panel { background:#fff; border:1px solid #d8dee7; border-radius:18px; padding:20px; }
+        .muted { color:#697586; font-size:13px; }
+        .button,button,input,select { font-family:inherit; }
+        .button,button { background:#1f4b99; color:#fff; border:0; padding:10px 14px; border-radius:8px; text-decoration:none; cursor:pointer; }
+        .button.secondary,button.secondary { background:#5d6776; }
+        input,select { padding:10px; border:1px solid #c0c8d4; border-radius:8px; background:#fff; }
+        table { width:100%; border-collapse:collapse; margin-top:16px; }
+        th,td { padding:12px; border-bottom:1px solid #d8dee7; text-align:left; vertical-align:top; }
+        .badge { display:inline-block; padding:5px 10px; border-radius:999px; font-size:12px; }
+        .success { background:#dff3e4; color:#1f6b39; }
+        .failed { background:#f8d7da; color:#842029; }
+        .running { background:#e4edff; color:#1d4ed8; }
+        .param { margin:0 6px 6px 0; background:#eef3fb; color:#24406e; }
+        form.inline { display:inline; }
+        .disabled-tip { opacity:.65; cursor:not-allowed; }
+    </style>
+</head>
+<body>
+<div class="shell">
+    <div class="header" style="margin-bottom:20px;">
+        <div>
+            <h1 style="margin:0;">Job 관리</h1>
+            <div class="muted">검색, 상태 필터, 그룹 필터로 운영 대상을 빠르게 좁힐 수 있습니다.</div>
+        </div>
+        <div class="actions">
+            <a class="button secondary" th:href="@{/}">대시보드</a>
+            <form class="inline" th:action="@{/logout}" method="post"><button class="secondary" type="submit">로그아웃</button></form>
+        </div>
+    </div>
+    <div class="panel">
+        <form method="get" th:action="@{/jobs}" class="filters">
+            <input type="text" name="keyword" placeholder="Job 이름 검색" th:value="${keyword}">
+            <select name="status">
+                <option value="">전체 상태</option>
+                <option value="COMPLETED" th:selected="${status == 'COMPLETED'}">SUCCESS</option>
+                <option value="FAILED" th:selected="${status == 'FAILED'}">FAILED</option>
+                <option value="RUNNING" th:selected="${status == 'RUNNING'}">RUNNING</option>
+            </select>
+            <select name="group">
+                <option value="">전체 그룹</option>
+                <option value="DEFAULT" th:selected="${group == 'DEFAULT'}">DEFAULT</option>
+                <option value="FINANCE" th:selected="${group == 'FINANCE'}">FINANCE</option>
+            </select>
+            <button type="submit">필터 적용</button>
+        </form>
+        <table>
+            <thead>
+            <tr><th>Job</th><th>설명</th><th>최근 상태</th><th>최근 실행</th><th>다음 예정</th><th>파라미터</th><th>액션</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="job : ${jobs}">
+                <td><strong th:text="${job.displayName()}">샘플 배치</strong><div class="muted" th:text="${job.jobName()}">sampleJob</div></td>
+                <td th:text="${job.description()}">설명</td>
+                <td><span class="badge" th:classappend="${job.running() ? ' running' : (job.latestStatus() == 'FAILED' ? ' failed' : ' success')}" th:text="${job.running() ? 'RUNNING' : job.latestStatus()}">COMPLETED</span></td>
+                <td th:text="${job.latestExecutionTime() != null ? #temporals.format(job.latestExecutionTime(), 'yyyy-MM-dd HH:mm:ss') : '-'}">-</td>
+                <td th:text="${job.schedule() != null && job.schedule().nextFireTime != null ? #temporals.format(job.schedule().nextFireTime, 'yyyy-MM-dd HH:mm:ss') : '-'}">-</td>
+                <td><span class="badge param" th:each="parameter : ${job.parameters()}" th:text="${parameter.key() + ' (' + parameter.type() + ')'}">targetDate</span></td>
+                <td class="actions">
+                    <a class="button secondary" th:href="@{/jobs/{jobName}(jobName=${job.jobName()})}">상세</a>
+                    <form class="inline" sec:authorize="hasRole('ADMIN')" th:action="@{/jobs/{jobName}/rerun(jobName=${job.jobName()})}" method="post"><button type="submit">재실행</button></form>
+                    <span sec:authorize="hasRole('DEVELOPER')" class="disabled-tip" title="ADMIN 권한이 필요합니다">재실행 불가</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>

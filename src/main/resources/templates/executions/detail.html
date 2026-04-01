@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Execution Detail</title>
+    <style>
+        body { margin:0; font-family:"Segoe UI",sans-serif; background:#f3f5f7; color:#1d2733; }
+        .shell { max-width:1080px; margin:0 auto; padding:24px; }
+        .actions { display:flex; gap:10px; margin-bottom:16px; }
+        .card { padding:20px; border:1px solid #d8dee7; border-radius:18px; background:#fff; margin-bottom:20px; }
+        .button,button { font-family:inherit; background:#1f4b99; color:#fff; border:0; padding:10px 14px; border-radius:8px; text-decoration:none; cursor:pointer; }
+        .button.secondary,button.secondary { background:#5d6776; }
+        table { width:100%; border-collapse:collapse; }
+        th,td { padding:12px; border-bottom:1px solid #d8dee7; text-align:left; }
+        .message { padding:12px; background:#edf5ff; border:1px solid #bfd8ff; margin-bottom:16px; border-radius:8px; }
+        .pill { display:inline-block; padding:5px 10px; border-radius:999px; background:#eef3fb; color:#24406e; font-size:12px; }
+        .danger { color:#842029; white-space:pre-wrap; }
+    </style>
+</head>
+<body>
+<div class="shell">
+    <div class="actions">
+        <a class="button secondary" th:href="@{/}">대시보드</a>
+        <a class="button secondary" th:href="@{/jobs/{jobName}(jobName=${execution.jobName()})}">Job 상세</a>
+        <form th:action="@{/executions/{executionId}/stop(executionId=${execution.executionId()})}" method="post"><button type="submit">중단 요청</button></form>
+        <form th:action="@{/executions/{executionId}/restart(executionId=${execution.executionId()})}" method="post"><button type="submit">재시작</button></form>
+    </div>
+    <div class="message" th:if="${message}" th:text="${message}">메시지</div>
+    <div class="card">
+        <h1 th:text="${execution.jobName()} + ' Execution #' + ${execution.executionId()}">Execution</h1>
+        <p>상태: <span class="pill" id="executionStatus" th:text="${execution.status()}">COMPLETED</span></p>
+        <p th:if="${execution.stopRequested()}">중단 요청: <strong th:text="${execution.stopRequestedBy()}">admin</strong> / <span th:text="${execution.stopRequestedAt()}">time</span></p>
+        <p id="executionProgress">진행률 확인 중...</p>
+        <p th:text="'시작: ' + ${execution.startTime()}">시작</p>
+        <p th:text="'종료: ' + ${execution.endTime()}">종료</p>
+        <p th:text="'Exit Code: ' + ${execution.exitCode()}">COMPLETED</p>
+        <p th:if="${execution.failureMessage() != null and !#strings.isEmpty(execution.failureMessage())}" class="danger" th:text="${execution.failureMessage()}">실패 원인</p>
+    </div>
+    <div class="card" th:if="${execution.requestAudit() != null}">
+        <h2>실행 요청 감사 정보</h2>
+        <p th:text="'요청 유형: ' + ${execution.requestAudit().requestType()}">RUN</p>
+        <p th:text="'요청자: ' + ${execution.requestAudit().requestedBy()}">admin</p>
+        <p th:text="'요청 시각: ' + ${execution.requestAudit().requestedAt()}">now</p>
+        <table>
+            <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+            <tbody><tr th:each="entry : ${execution.requestAudit().rawParameters().entrySet()}"><td th:text="${entry.key}">k</td><td th:text="${entry.value}">v</td></tr></tbody>
+        </table>
+    </div>
+    <div class="card">
+        <h2>실행 파라미터</h2>
+        <table>
+            <thead><tr><th>Key</th><th>Value</th></tr></thead>
+            <tbody><tr th:each="parameter : ${execution.parameters()}"><td th:text="${parameter.key()}">run.id</td><td th:text="${parameter.value()}">1</td></tr></tbody>
+        </table>
+    </div>
+    <div class="card">
+        <h2>Step 결과 및 로그 요약</h2>
+        <table>
+            <thead><tr><th>Step</th><th>상태</th><th>Read</th><th>Write</th><th>Commit</th><th>Rollback</th><th>Skip</th><th>Exit Description</th></tr></thead>
+            <tbody>
+            <tr th:each="step : ${execution.steps()}">
+                <td th:text="${step.stepName()}">mainProcessingStep</td>
+                <td th:text="${step.status()}">COMPLETED</td>
+                <td th:text="${step.readCount()}">0</td>
+                <td th:text="${step.writeCount()}">0</td>
+                <td th:text="${step.commitCount()}">1</td>
+                <td th:text="${step.rollbackCount()}">0</td>
+                <td th:text="${step.skipCount()}">0</td>
+                <td th:text="${step.exitDescription()}">-</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+<script th:inline="javascript">
+/*<![CDATA[*/
+const executionId = /*[[${execution.executionId()}]]*/ 0;
+setInterval(async () => {
+  const response = await fetch('/api/executions/' + executionId + '/status', { headers: { 'Accept': 'application/json' }});
+  if (!response.ok) return;
+  const status = await response.json();
+  document.getElementById('executionStatus').textContent = status.status;
+  if (status.progress) {
+    document.getElementById('executionProgress').textContent = '진행률: ' + status.progress.progressPercent + '% / 현재 단계: ' + status.progress.currentStep;
+  }
+}, 5000);
+/*]]>*/
+</script>
+</body>
+</html>

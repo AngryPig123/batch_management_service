@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <title>Batch Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --bg:#f3f5f7; --card:#fff; --line:#d8dee7; --text:#1d2733; --muted:#697586; --primary:#1f4b99; --success-bg:#dff3e4; --success-text:#1f6b39; --danger-bg:#f8d7da; --danger-text:#842029; --running-bg:#e4edff; --running-text:#1d4ed8; }
+        body { margin:0; font-family:"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+        .shell { max-width:1360px; margin:0 auto; padding:24px; }
+        .header,.panel-head,.toolbar,.auth,.filters,.actions { display:flex; gap:12px; align-items:center; }
+        .header,.panel-head,.toolbar { justify-content:space-between; }
+        .header { margin-bottom:24px; }
+        .brand { display:flex; gap:14px; align-items:center; }
+        .brand-mark { width:50px; height:50px; border-radius:14px; background:linear-gradient(135deg,#17345d,#2867bb); }
+        .brand h1 { margin:0; font-size:26px; }
+        .muted { color:var(--muted); font-size:13px; }
+        .profile,.metric,.panel,.job-card { background:var(--card); border:1px solid var(--line); border-radius:18px; }
+        .profile { padding:10px 14px; min-width:170px; }
+        .button,button,select,input { font-family:inherit; }
+        .button,button { background:var(--primary); color:#fff; border:0; padding:10px 14px; border-radius:8px; text-decoration:none; cursor:pointer; }
+        .button.secondary,button.secondary { background:#5d6776; }
+        .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+        .metric { padding:20px; }
+        .metric-value { margin-top:8px; font-size:32px; font-weight:700; }
+        .content { display:grid; grid-template-columns:2fr 1fr; gap:20px; }
+        .panel { padding:20px; }
+        .job-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+        .job-card { padding:18px; }
+        .job-card h3 { margin:0 0 6px; }
+        .job-meta { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:14px; }
+        .badge { display:inline-block; padding:5px 10px; border-radius:999px; font-size:12px; background:#eef2f6; }
+        .badge.success { background:var(--success-bg); color:var(--success-text); }
+        .badge.failed { background:var(--danger-bg); color:var(--danger-text); }
+        .badge.running { background:var(--running-bg); color:var(--running-text); }
+        table { width:100%; border-collapse:collapse; }
+        th,td { padding:12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+        .chart-area { min-height:340px; }
+        select,input { padding:10px; border:1px solid #bfc7d3; border-radius:8px; background:#fff; }
+        .summary-box { margin-top:16px; display:flex; gap:16px; flex-wrap:wrap; }
+        .summary-chip { padding:10px 12px; background:#f5f8fc; border-radius:12px; border:1px solid var(--line); }
+        form.inline { display:inline; }
+    </style>
+</head>
+<body>
+<div class="shell">
+    <div class="header">
+        <div class="brand">
+            <div class="brand-mark"></div>
+            <div>
+                <h1>Batch Admin Dashboard</h1>
+                <div class="muted">운영자가 배치 상태, 실패 추이, 실행 현황을 한눈에 확인하는 운영 콘솔</div>
+            </div>
+        </div>
+        <div class="auth">
+            <div class="profile">
+                <strong th:text="${profileName}">admin</strong>
+                <div class="muted" th:text="${roleName} + ' role'">ADMIN role</div>
+            </div>
+            <a class="button secondary" sec:authorize="hasAnyRole('ADMIN','DEVELOPER')" th:href="@{/jobs}">Job 관리</a>
+            <form class="inline" th:action="@{/logout}" method="post"><button class="secondary" type="submit">로그아웃</button></form>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:24px;">
+        <form method="get" th:action="@{/}" class="filters">
+            <input type="text" name="keyword" placeholder="Job 이름 검색" th:value="${keyword}">
+            <select name="status">
+                <option value="">전체 상태</option>
+                <option value="COMPLETED" th:selected="${status == 'COMPLETED'}">SUCCESS</option>
+                <option value="FAILED" th:selected="${status == 'FAILED'}">FAILED</option>
+                <option value="RUNNING" th:selected="${status == 'RUNNING'}">RUNNING</option>
+            </select>
+            <select name="group">
+                <option value="">전체 그룹</option>
+                <option value="DEFAULT" th:selected="${group == 'DEFAULT'}">DEFAULT</option>
+                <option value="FINANCE" th:selected="${group == 'FINANCE'}">FINANCE</option>
+            </select>
+            <button type="submit">필터 적용</button>
+        </form>
+    </div>
+
+    <div class="metrics">
+        <div class="metric"><div class="muted">전체 Job 수</div><div class="metric-value" th:text="${dashboard.totalJobCount()}">0</div></div>
+        <div class="metric"><div class="muted">실행 중 Job 수</div><div class="metric-value" th:text="${dashboard.runningJobCount()}">0</div></div>
+        <div class="metric"><div class="muted">실패 Job 수</div><div class="metric-value" th:text="${dashboard.failedJobCount()}">0</div></div>
+        <div class="metric"><div class="muted">최근 실행 건수</div><div class="metric-value" th:text="${#lists.size(dashboard.recentExecutions())}">0</div></div>
+    </div>
+
+    <div class="content">
+        <div class="panel">
+            <div class="panel-head" style="margin-bottom:16px;">
+                <div>
+                    <h2 style="margin:0;">실행/실패 추이</h2>
+                    <div class="muted">차트를 클릭하면 해당 Job 상세 화면으로 이동합니다.</div>
+                </div>
+            </div>
+            <div class="toolbar" style="margin-bottom:16px;">
+                <div class="filters">
+                    <select id="jobName"><option th:each="job : ${jobs}" th:value="${job.jobName()}" th:text="${job.displayName()}">sampleJob</option></select>
+                    <select id="rangeType"><option value="DAY">일별</option><option value="WEEK">주별</option><option value="MONTH">월별</option><option value="YEAR">연도별</option></select>
+                    <select id="rangeSize"><option value="7">최근 7개 구간</option><option value="4">최근 4개 구간</option><option value="12">최근 12개 구간</option></select>
+                    <select id="yearSelect" style="display:none;"><option th:each="year : ${#numbers.sequence(2024, 2028)}" th:value="${year}" th:text="${year + '년'}">2026년</option></select>
+                    <button type="button" id="reloadChart">조회</button>
+                </div>
+            </div>
+            <div class="chart-area"><canvas id="executionChart"></canvas></div>
+            <div class="summary-box">
+                <div class="summary-chip">총 실행 수: <strong id="totalExecutions" th:text="${defaultChart.summary().totalExecutions()}">0</strong></div>
+                <div class="summary-chip">총 실패 수: <strong id="totalFailures" th:text="${defaultChart.summary().totalFailures()}">0</strong></div>
+                <div class="summary-chip">실패율: <strong id="failureRate" th:text="${defaultChart.summary().failureRate()}">0</strong>%</div>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2 style="margin:0;">최근 실행</h2></div>
+            <table>
+                <thead><tr><th>Job</th><th>상태</th><th>시작</th></tr></thead>
+                <tbody>
+                <tr th:each="execution : ${dashboard.recentExecutions()}">
+                    <td th:text="${execution.jobName()}">sampleJob</td>
+                    <td><span class="badge" th:classappend="${execution.status() == 'FAILED' ? ' failed' : (execution.status() == 'STARTED' ? ' running' : ' success')}" th:text="${execution.status()}">COMPLETED</span></td>
+                    <td th:text="${execution.startTime() != null ? #temporals.format(execution.startTime(), 'yyyy-MM-dd HH:mm:ss') : '-'}">-</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+        <div class="panel-head" style="margin-bottom:16px;">
+            <div>
+                <h2 style="margin:0;">Job 상태 카드</h2>
+                <div class="muted">실행 중 Job은 카드에서 즉시 구분되며, 상세 화면에서 진행률을 확인할 수 있습니다.</div>
+            </div>
+        </div>
+        <div class="job-grid">
+            <div class="job-card" th:each="card : ${dashboard.jobCards()}">
+                <h3 th:text="${card.displayName()}">샘플 배치</h3>
+                <div class="muted" th:text="${card.jobName()}">sampleJob</div>
+                <div style="margin-top:12px;"><span class="badge" th:classappend="${card.running() ? ' running' : (card.latestStatus() == 'FAILED' ? ' failed' : ' success')}" th:text="${card.running() ? 'RUNNING' : card.latestStatus()}">SUCCESS</span></div>
+                <div class="job-meta">
+                    <div><div class="muted">실행 횟수</div><strong th:text="${card.executionCount()}">0</strong></div>
+                    <div><div class="muted">마지막 실행</div><strong th:text="${card.latestExecutionTime() != null ? #temporals.format(card.latestExecutionTime(), 'yyyy-MM-dd HH:mm') : '-'}">-</strong></div>
+                </div>
+                <div class="actions" sec:authorize="hasAnyRole('ADMIN','DEVELOPER')"><a class="button secondary" th:href="@{/jobs/{jobName}(jobName=${card.jobName()})}">상세</a></div>
+            </div>
+        </div>
+    </div>
+</div>
+<script th:inline="javascript">
+/*<![CDATA[*/
+const initialChart = /*[[${defaultChart}]]*/ {};
+const executionCtx = document.getElementById('executionChart');
+const toDatasets = (chartData) => chartData.datasets.map(ds => ({ label: ds.label, data: ds.data, backgroundColor: ds.backgroundColor, borderColor: ds.borderColor, borderWidth: 1 }));
+const chart = new Chart(executionCtx, { type: 'bar', data: { labels: initialChart.labels || [], datasets: toDatasets(initialChart) }, options: { responsive: true, maintainAspectRatio: false, onClick: (event, activeElements) => {
+    if (!activeElements.length) return;
+    const jobName = document.getElementById('jobName').value;
+    const label = chart.data.labels[activeElements[0].index];
+    window.location.href = '/jobs/' + jobName + '?bucket=' + encodeURIComponent(label);
+}}});
+const rangeTypeEl = document.getElementById('rangeType');
+const rangeSizeEl = document.getElementById('rangeSize');
+const yearSelectEl = document.getElementById('yearSelect');
+function toggleRangeInputs() { const isYear = rangeTypeEl.value === 'YEAR'; yearSelectEl.style.display = isYear ? 'inline-block' : 'none'; rangeSizeEl.style.display = isYear ? 'none' : 'inline-block'; }
+async function loadChart() {
+  const params = new URLSearchParams({ jobName: document.getElementById('jobName').value, rangeType: rangeTypeEl.value });
+  if (rangeTypeEl.value === 'YEAR') { params.set('year', yearSelectEl.value); } else { params.set('size', rangeSizeEl.value); }
+  const response = await fetch('/api/dashboard/charts/executions?' + params.toString(), { headers: { 'Accept': 'application/json' } });
+  if (!response.ok) return;
+  const data = await response.json();
+  chart.data.labels = data.labels;
+  chart.data.datasets = toDatasets(data);
+  chart.update();
+  document.getElementById('totalExecutions').textContent = data.summary.totalExecutions;
+  document.getElementById('totalFailures').textContent = data.summary.totalFailures;
+  document.getElementById('failureRate').textContent = data.summary.failureRate;
+}
+document.getElementById('reloadChart').addEventListener('click', loadChart);
+rangeTypeEl.addEventListener('change', toggleRangeInputs);
+toggleRangeInputs();
+/*]]>*/
+</script>
+</body>
+</html>

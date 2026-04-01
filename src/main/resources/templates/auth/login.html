@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Login</title>
+    <style>
+        body { margin:0; font-family:"Segoe UI",sans-serif; background:linear-gradient(135deg,#eef2f7,#dbe6f3); color:#1d2733; }
+        .shell { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+        .card { width:100%; max-width:420px; background:#fff; border:1px solid #d8dee7; border-radius:20px; padding:28px; box-shadow:0 18px 40px rgba(28,39,51,0.08); }
+        h1 { margin:0 0 10px; }
+        p { color:#697586; }
+        label { display:block; margin-bottom:6px; font-weight:600; }
+        input { width:100%; box-sizing:border-box; margin-bottom:14px; padding:12px; border:1px solid #bcc6d1; border-radius:10px; font-family:inherit; }
+        button { width:100%; background:#1f4b99; color:#fff; border:0; padding:12px; border-radius:10px; font-family:inherit; cursor:pointer; }
+        .alert { padding:12px; border-radius:10px; margin-bottom:12px; }
+        .error { background:#f8d7da; color:#842029; }
+        .ok { background:#dff3e4; color:#1f6b39; }
+        ul { padding-left:18px; color:#46515f; }
+    </style>
+</head>
+<body>
+<div class="shell">
+    <div class="card">
+        <h1>Batch Management Login</h1>
+        <p>관리자, 개발자, 조회 전용 계정으로 로그인할 수 있습니다.</p>
+        <div class="alert error" th:if="${param.error}">아이디 또는 비밀번호가 올바르지 않습니다.</div>
+        <div class="alert ok" th:if="${param.logout}">로그아웃되었습니다.</div>
+        <form th:action="@{/login}" method="post">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password">
+            <button type="submit">로그인</button>
+        </form>
+        <h3>테스트 계정</h3>
+        <ul><li th:each="account : ${sampleAccounts}" th:text="${account}">admin / admin123</li></ul>
+    </div>
+</div>
+</body>
+</html>
